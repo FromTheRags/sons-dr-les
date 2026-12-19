@@ -4,9 +4,85 @@
 #include "renderer.h"
 #include <algorithm>
 #include <cstdio>
+#include <cmath>
 #include <random>
 
+#if defined(_WIN32)
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <windows.h>
+#else
+    #include <sys/stat.h>
+#endif
+
+#ifndef SONS_DROLES_VERSION
+#define SONS_DROLES_VERSION "dev"
+#endif
+
 namespace game {
+
+// Per-user data folder, same location as SDL_GetPrefPath("FromTheRags", "sons-droles")
+// in the SDL 3 version, so both versions share the progression:
+//   Windows: %APPDATA%\FromTheRags\sons-droles\    Linux: ~/.local/share/FromTheRags/sons-droles/
+// Created if missing. Returns "" if no suitable folder exists.
+static std::string get_pref_dir() {
+#if defined(_WIN32)
+    const char* root = getenv("APPDATA");
+    if (!root || !root[0]) return "";
+    std::string dir = std::string(root) + "\\FromTheRags";
+    CreateDirectoryA(dir.c_str(), NULL);
+    dir += "\\sons-droles";
+    CreateDirectoryA(dir.c_str(), NULL);
+    return dir + "\\";
+#else
+    std::string dir;
+    const char* xdg = getenv("XDG_DATA_HOME");
+    const char* home = getenv("HOME");
+  #if defined(__APPLE__)
+    if (!home) return "";
+    dir = std::string(home) + "/Library/Application Support";
+  #else
+    if (xdg && xdg[0]) dir = xdg;
+    else if (home && home[0]) dir = std::string(home) + "/.local/share";
+    else return "";
+  #endif
+    // mkdir -p
+    std::string full = dir + "/FromTheRags/sons-droles";
+    for (size_t pos = 1; pos != std::string::npos; ) {
+        pos = full.find('/', pos + 1);
+        mkdir(full.substr(0, pos).c_str(), 0700);
+    }
+    return full + "/";
+#endif
+}
+
+static std::string progression_path() {
+    std::string dir = get_pref_dir();
+    return dir.empty() ? std::string("log.data") : dir + "log.data";
+}
+
+// Game version (git tag) and the SDL version actually loaded at runtime
+static const char* game_version_label() {
+    return SONS_DROLES_VERSION;
+}
+
+static const char* sdl_version_label() {
+    static char label[32] = "";
+    if (label[0] == '\0') {
+        const SDL_version* v = SDL_Linked_Version();
+        snprintf(label, sizeof(label), "SDL %d.%d.%d", v->major, v->minor, v->patch);
+    }
+    return label;
+}
+
+// Draws text right-aligned so that it ends at right_x
+static void draw_text_right(SDL_Surface* dst, TTF_Font* font, const char* text, SDL_Color color, int right_x, int y) {
+    if (!font) return;
+    int w = 0, h = 0;
+    if (TTF_SizeUTF8(font, text, &w, &h) != 0) return;
+    renderer::draw_text(dst, font, text, color, right_x - w, y);
+}
 
 static GameState g_state = STATE_MENU;
 static int g_current_level = 1;
@@ -40,35 +116,35 @@ static Uint32 g_seq_step_timer = 0;
 static const Uint32 SEQ_INTERVAL_MS = 600;
 
 void load_progression() {
-    std::string path = assets::get_asset_path("data/log.data");
-    FILE* f = fopen(path.c_str(), "r");
-    if (!f) {
-        path = assets::get_asset_path("log.data");
-        f = fopen(path.c_str(), "r");
-    }
+    const std::string candidates[] = {
+        progression_path(),
+        assets::get_asset_path("data/log.data"),  // older builds
+        assets::get_asset_path("log.data")
+    };
 
-    if (f) {
+    for (const std::string& path : candidates) {
+        FILE* f = fopen(path.c_str(), "r");
+        if (!f) continue;
         if (fscanf(f, " %d %d %d %d", &g_levels_cleared[0], &g_levels_cleared[1],
                    &g_levels_cleared[2], &g_levels_cleared[3]) != 4) {
             g_levels_cleared[0] = g_levels_cleared[1] = g_levels_cleared[2] = g_levels_cleared[3] = 0;
         }
         fclose(f);
+        return;
     }
 }
 
 void save_progression() {
-    std::string path = "data/log.data";
+    std::string path = progression_path();
     FILE* f = fopen(path.c_str(), "w");
     if (!f) {
-        path = "log.data";
-        f = fopen(path.c_str(), "w");
+        fprintf(stderr, "Avertissement : impossible d'enregistrer la progression (%s)\n", path.c_str());
+        return;
     }
-
-    if (f) {
-        fprintf(f, " %d %d %d %d\n", g_levels_cleared[0], g_levels_cleared[1],
-                g_levels_cleared[2], g_levels_cleared[3]);
-        fclose(f);
-    }
+    // Same format as the SDL 3 version (one value per line)
+    fprintf(f, "%d\n%d\n%d\n%d\n", g_levels_cleared[0], g_levels_cleared[1],
+            g_levels_cleared[2], g_levels_cleared[3]);
+    fclose(f);
 }
 
 bool is_extreme_unlocked() {
@@ -283,6 +359,23 @@ void render_menu(SDL_Surface* dst) {
         SDL_Rect r_help = {733, 574, (Uint16)btn_help->w, (Uint16)btn_help->h};
         SDL_BlitSurface(btn_help, NULL, dst, &r_help);
     }
+
+    // Subtle pulsating halo around the Help/Rules circular icon (center 776, 626).
+    // SDL 1.2 has no alpha drawing: blend the lilac halo with the background by hand.
+    float a = (70.0f + 40.0f * beat) / 255.0f;
+    SDL_Color h_pulse_col = {
+        (Uint8)(45 + a * (220 - 45)),
+        (Uint8)(24 + a * (160 - 24)),
+        (Uint8)(68 + a * (255 - 68)),
+        0
+    };
+    renderer::draw_circle_outline(dst, 776, 626, 38 + (int)(2.5f * beat), h_pulse_col, 1);
+
+    // Version (top-right corner, clear of the title)
+    TTF_Font* f_ver = assets::get_font("DejaVuSans.ttf", 12);
+    SDL_Color ver_col = {190, 180, 200, 0};
+    draw_text_right(dst, f_ver, game_version_label(), ver_col, VIRTUAL_W - 6, 4);
+    draw_text_right(dst, f_ver, sdl_version_label(), ver_col, VIRTUAL_W - 6, 19);
 }
 
 void render_rules(SDL_Surface* dst) {
@@ -297,6 +390,13 @@ void render_rules(SDL_Surface* dst) {
         SDL_Rect r_ret = {10, 10, (Uint16)b_ret->w, (Uint16)b_ret->h};
         SDL_BlitSurface(b_ret, NULL, dst, &r_ret);
     }
+
+    // Version (bottom-right, below the frame)
+    TTF_Font* f_ver = assets::get_font("DejaVuSans.ttf", 11);
+    char ver[96];
+    snprintf(ver, sizeof(ver), "%s · %s", game_version_label(), sdl_version_label());
+    SDL_Color ver_col = {150, 160, 180, 0};
+    draw_text_right(dst, f_ver, ver, ver_col, VIRTUAL_W - 16, 666);
 }
 
 void render_game(SDL_Surface* dst) {
@@ -477,8 +577,10 @@ void render_round_over(SDL_Surface* dst) {
 void handle_menu_click(int mx, int my) {
     if (mx < 0 || my < 0) return;
 
-    // Check Help icon at (733, 574)
-    if (mx >= 733 && mx <= 840 && my >= 574 && my <= 680) {
+    // Help/Rules circular icon at bottom right (center 776, 626)
+    int h_dx = mx - 776;
+    int h_dy = my - 626;
+    if ((h_dx * h_dx + h_dy * h_dy <= 45 * 45) || (mx >= 720 && mx <= 840 && my >= 574 && my <= 680)) {
         g_state = STATE_RULES;
         return;
     }
@@ -504,13 +606,13 @@ void handle_menu_click(int mx, int my) {
     }
 
     // Level 3: Bottom-left
-    if (mx >= 0 && mx <= 405 && my >= 370 && my <= 620) {
+    if (mx >= 0 && mx <= 405 && my >= 365 && my <= 590) {
         start_level(3);
         return;
     }
 
     // Level 4: Bottom-right
-    if (mx >= 435 && mx <= 840 && my >= 370 && my <= 620) {
+    if (mx >= 435 && mx <= 840 && my >= 365 && my <= 590) {
         start_level(4);
         return;
     }
