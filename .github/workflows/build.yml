@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup SDL3 & SDL3_ttf
         uses: libsdl-org/setup-sdl@main
@@ -42,7 +42,7 @@ jobs:
           cd dist && tar -czvf ../sons-droles-linux-x86_64.tar.gz sons-droles-linux
 
       - name: Upload Linux Build Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sons-droles-linux-x86_64
           path: sons-droles-linux-x86_64.tar.gz
@@ -52,7 +52,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
@@ -91,13 +91,13 @@ jobs:
           & $iscc 'innosetup/sons_droles.iss'
 
       - name: Upload Windows Portable Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sons-droles-windows-x64
           path: sons-droles-windows-x64.zip
 
       - name: Upload Windows Installer Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sons-droles-installer
           path: dist/sons-droles-setup-*.exe
