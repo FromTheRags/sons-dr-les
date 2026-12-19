@@ -9,6 +9,14 @@
 #include <windows.h>
 #endif
 
+#if defined(_MSC_VER) && (_MSC_VER >= 1900)
+// The bundled SDLmain.lib was built with an older MSVC CRT that still
+// imports __iob_func. Defined once here (not in a header).
+extern "C" FILE* __cdecl __iob_func(void) {
+    return __acrt_iob_func(0);
+}
+#endif
+
 int main(int argc, char* argv[]) {
     (void)argc;
     (void)argv;

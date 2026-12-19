@@ -1,16 +1,6 @@
 #ifndef COMMON_H
 #define COMMON_H
 
-#if defined(_MSC_VER) && (_MSC_VER >= 1900)
-#include <cstdio>
-extern "C" {
-    FILE * __cdecl __iob_func(void)
-    {
-        return __acrt_iob_func(0);
-    }
-}
-#endif
-
 #if defined(__MINGW32__) || defined(__MINGW64__)
 #ifndef _SDL_main_h
 #define _SDL_main_h

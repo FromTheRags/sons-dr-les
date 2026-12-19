@@ -95,8 +95,16 @@ static bool load_wav_file(const char* filename, SoundBuffer& out_buf) {
     if (wav_spec.format == g_obtained_spec.format &&
         wav_spec.channels == g_obtained_spec.channels &&
         wav_spec.freq == g_obtained_spec.freq) {
-        out_buf.data = wav_data;
+        // Copy: the buffer must be released with SDL_FreeWAV (SDL's own C
+        // runtime), while free_sound_buffer() uses ours.
+        out_buf.data = (Uint8*)malloc(wav_len);
+        if (!out_buf.data) {
+            SDL_FreeWAV(wav_data);
+            return false;
+        }
+        memcpy(out_buf.data, wav_data, wav_len);
         out_buf.length = wav_len;
+        SDL_FreeWAV(wav_data);
         return true;
     }
 
