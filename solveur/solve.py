@@ -412,18 +412,18 @@ def progression_file():
 
 
 def launch(exe, rec):
-    """Lance le jeu, audio redirigé vers le tube. Renvoie (processus, version, sortie d'erreur)."""
+    """Lance le jeu, audio redirigé vers le tube. Renvoie (processus, sortie d'erreur).
+
+    Les réglages du pilote « disk » sont passés pour les deux versions de SDL :
+    chacune ne lit que les siens (on ne se fie pas aux DLL présentes dans le
+    dossier, qui peut contenir celles d'une autre version)."""
     exe_dir = os.path.dirname(os.path.abspath(exe))
     env = dict(os.environ)
-    if os.path.exists(os.path.join(exe_dir, "SDL3.dll")):
-        flavor = "SDL 3"
-        env["SDL_AUDIO_DRIVER"] = "disk"
-        env["SDL_AUDIO_DISK_OUTPUT_FILE"] = rec.pipe_name
-    else:
-        flavor = "SDL 1.2"
-        env["SDL_AUDIODRIVER"] = "disk"
-        env["SDL_DISKAUDIOFILE"] = rec.pipe_name
-        env["SDL_DISKAUDIODELAY"] = "10"   # pause entre deux tampons audio (ms)
+    env["SDL_AUDIO_DRIVER"] = "disk"                    # SDL 3
+    env["SDL_AUDIO_DISK_OUTPUT_FILE"] = rec.pipe_name
+    env["SDL_AUDIODRIVER"] = "disk"                     # SDL 1.2
+    env["SDL_DISKAUDIOFILE"] = rec.pipe_name
+    env["SDL_DISKAUDIODELAY"] = "10"                    # pause entre deux tampons audio (ms)
     proc = subprocess.Popen([os.path.abspath(exe)], cwd=exe_dir, env=env,
                             stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
     stderr_lines = []
@@ -433,26 +433,27 @@ def launch(exe, rec):
             stderr_lines.append(line.decode("utf-8", "replace").rstrip())
 
     threading.Thread(target=drain, daemon=True).start()
-    return proc, flavor, stderr_lines
+    return proc, stderr_lines
 
 
-def detect_format(flavor, stderr_lines):
-    if flavor == "SDL 1.2":
-        return 44100, 1, "s16"          # le jeu SDL 1.2 ouvre l'audio en mono 16 bits
-    # SDL 3 annonce le format du pilote « disk » sur sa sortie d'erreur
+def detect_format(rec, stderr_lines):
+    """(version, fréquence, canaux, format) de l'audio reçu.
+
+    SDL 3 annonce le format de son pilote « disk » sur sa sortie d'erreur ; le
+    jeu SDL 1.2 n'affiche rien et ouvre l'audio en mono 16 bits 44,1 kHz."""
     m = None
-    for _ in range(50):
-        for line in stderr_lines:
-            m = re.search(r"format=(\w+) channels=(\d+) freq=(\d+)", line)
-            if m:
-                break
+    for _ in range(30):                      # SDL 3 l'écrit dès l'ouverture de l'audio
+        for line in list(stderr_lines):
+            m = m or re.search(r"format=(\w+) channels=(\d+) freq=(\d+)", line)
         if m:
             break
         time.sleep(0.1)
+    if rec.position() == 0:
+        raise RuntimeError("aucun audio reçu : le pilote « disk » de SDL n'est pas actif")
     if not m:
-        return 44100, 2, "s16"          # format demandé par le jeu SDL 3
+        return "SDL 1.2", 44100, 1, "s16"
     fmt = "s16" if m.group(1).upper().startswith("S16") else "f32"
-    return int(m.group(3)), int(m.group(2)), fmt
+    return "SDL 3", int(m.group(3)), int(m.group(2)), fmt
 
 
 def solve_level(level, win, rec, outdir, log):
@@ -543,13 +544,13 @@ def main():
     saved = open(prog, "rb").read() if os.path.exists(prog) else None
 
     rec = Recording()
-    proc, flavor, stderr_lines = launch(args.exe, rec)
+    proc, stderr_lines = launch(args.exe, rec)
     results = {}
     win = None
     try:
         win = GameWindow(find_window(proc.pid))
         time.sleep(1.5)
-        rate, ch, fmt = detect_format(flavor, stderr_lines)
+        flavor, rate, ch, fmt = detect_format(rec, stderr_lines)
         rec.set_format(rate, ch, fmt)
         log(f"Jeu {flavor} lancé, audio reçu en {fmt}, {ch} canal(aux), {rate} Hz")
         for level in args.levels:
