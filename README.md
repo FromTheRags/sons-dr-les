@@ -63,6 +63,18 @@ Le projet intègre automatiquement dans `cmake/sdl12/` les en-têtes et biblioth
 
 ---
 
+## 🤖 Solveur automatique
+
+Le dossier [`solveur/`](solveur/README.md) contient un solveur qui résout les 5 niveaux **à l'oreille**, comme un joueur : il écoute la séquence cible, puis chaque case, associe les sons et vérifie la victoire à l'écran. Il sert à vérifier qu'une version du jeu reste jouable (Windows, Python 3 sans dépendance) :
+
+```powershell
+python solveur\solve.py "C:\chemin\vers\sons-droles.exe"
+```
+
+Options, fonctionnement et lecture des résultats : voir le [README du solveur](solveur/README.md).
+
+---
+
 ## 📦 Structure du projet
 
 ```
@@ -76,6 +88,7 @@ Le projet intègre automatiquement dans `cmake/sdl12/` les en-têtes et biblioth
 │   ├── sdl12/                  # Bibliothèques SDL 1.2 et SDL_ttf pour Windows
 │   └── CopyRuntimeDependencies.cmake
 ├── innosetup/                  # Script d'installation Inno Setup pour Windows
+├── solveur/                    # Solveur des niveaux à l'oreille (voir solveur/README.md)
 ├── source/                     # Code source C++ réorganisé et modulaire
 │   ├── common.h                # Types communs, configurations de plateformes
 │   ├── assets.h / assets.cpp   # Gestionnaire et cache des ressources
