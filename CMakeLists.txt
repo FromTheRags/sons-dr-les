@@ -4,6 +4,40 @@ project(sons-droles LANGUAGES CXX C)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Version from the git tag (git describe), or -DSONS_DROLES_VERSION=...
+if(NOT SONS_DROLES_VERSION)
+    find_package(Git QUIET)
+    if(GIT_FOUND)
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" describe --tags --always --dirty
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            OUTPUT_VARIABLE SONS_DROLES_VERSION
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+    endif()
+endif()
+string(REGEX REPLACE "^v" "" SONS_DROLES_VERSION "${SONS_DROLES_VERSION}")
+if(NOT SONS_DROLES_VERSION MATCHES "^[0-9]")
+    # No tag reachable: "dev" or "dev-<commit>"
+    if(SONS_DROLES_VERSION)
+        set(SONS_DROLES_VERSION "dev-${SONS_DROLES_VERSION}")
+    else()
+        set(SONS_DROLES_VERSION "dev")
+    endif()
+    set(SONS_DROLES_VERSION_DISPLAY "${SONS_DROLES_VERSION}")
+else()
+    set(SONS_DROLES_VERSION_DISPLAY "v${SONS_DROLES_VERSION}")
+endif()
+string(REGEX MATCH "^[0-9]+(\\.[0-9]+)*" SONS_DROLES_VERSION_NUMERIC "${SONS_DROLES_VERSION}")
+if(NOT SONS_DROLES_VERSION_NUMERIC)
+    set(SONS_DROLES_VERSION_NUMERIC "0.0.0")
+endif()
+message(STATUS "Sons Drôles version: ${SONS_DROLES_VERSION_DISPLAY}")
+# Read by the Inno Setup step (line 1: version, line 2: numeric version)
+file(WRITE "${CMAKE_BINARY_DIR}/version.txt"
+    "${SONS_DROLES_VERSION}\n${SONS_DROLES_VERSION_NUMERIC}\n")
+
 # Check bundled cmake/sdl3 vendor directories first on Windows
 set(SDL3_VENDOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake/sdl3")
 if(EXISTS "${SDL3_VENDOR_DIR}/SDL3")
@@ -106,6 +140,10 @@ target_include_directories(sons-droles PRIVATE
 target_link_libraries(sons-droles PRIVATE
     SDL3::SDL3
     SDL3_ttf::SDL3_ttf
+)
+
+target_compile_definitions(sons-droles PRIVATE
+    "SONS_DROLES_VERSION=\"${SONS_DROLES_VERSION_DISPLAY}\""
 )
 
 if(MSVC)

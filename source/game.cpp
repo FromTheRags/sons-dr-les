@@ -7,7 +7,34 @@
 #include <algorithm>
 #include <cmath>
 
+#ifndef SONS_DROLES_VERSION
+#define SONS_DROLES_VERSION "dev"
+#endif
+
 namespace game {
+
+// Game version (git tag) and the SDL version actually loaded at runtime
+static const char* game_version_label() {
+    return SONS_DROLES_VERSION;
+}
+
+static const char* sdl_version_label() {
+    static char label[32] = "";
+    if (label[0] == '\0') {
+        int v = SDL_GetVersion();
+        snprintf(label, sizeof(label), "SDL %d.%d.%d",
+                 SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
+    }
+    return label;
+}
+
+// Draws text right-aligned so that it ends at right_x
+static void draw_text_right(TTF_Font* font, const char* text, SDL_Color color, float right_x, float y) {
+    if (!font) return;
+    int w = 0, h = 0;
+    if (!TTF_GetStringSize(font, text, 0, &w, &h)) return;
+    renderer::draw_text(font, text, color, right_x - (float)w, y);
+}
 
 static GameState g_state = STATE_MENU;
 static int g_current_level = 1;
@@ -269,6 +296,12 @@ void render_menu() {
     float h_r = 38.0f + 2.5f * beat;
     SDL_Color h_pulse_col = {220, 160, 255, (Uint8)(70 + 40 * beat)};
     renderer::draw_circle_outline(h_cx, h_cy, h_r, h_pulse_col, 1.5f);
+
+    // Version (top-right corner, clear of the title)
+    TTF_Font* f_ver = assets::get_font("DejaVuSans.ttf", 12);
+    SDL_Color ver_col = {255, 255, 255, 170};
+    draw_text_right(f_ver, game_version_label(), ver_col, (float)VIRTUAL_W - 6.0f, 4.0f);
+    draw_text_right(f_ver, sdl_version_label(), ver_col, (float)VIRTUAL_W - 6.0f, 19.0f);
 }
 
 void render_rules() {
@@ -281,6 +314,12 @@ void render_rules() {
     if (b_ret) {
         renderer::draw_texture(b_ret, 10.0f, 10.0f);
     }
+
+    // Version (bottom-right, below the frame)
+    TTF_Font* f_ver = assets::get_font("DejaVuSans.ttf", 11);
+    char ver[96];
+    snprintf(ver, sizeof(ver), "%s · %s", game_version_label(), sdl_version_label());
+    draw_text_right(f_ver, ver, {255, 255, 255, 150}, (float)VIRTUAL_W - 16.0f, 666.0f);
 }
 
 void render_game() {
