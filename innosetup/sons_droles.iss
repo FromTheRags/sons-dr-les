@@ -44,6 +44,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; The SDL 1.2 and SDL 3 versions share this AppId and install folder: remove the
+; DLLs already there, so switching versions leaves no stale libraries behind.
+Type: files; Name: "{app}\*.dll"
+
 [Files]
 Source: "..\dist\sons-droles-windows\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\sons-droles-windows\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs
