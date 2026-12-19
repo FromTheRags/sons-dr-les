@@ -2,7 +2,13 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "Sons Drôles"
-#define MyAppVersion "1.0"
+; Version from the git tag, passed by CI: ISCC /DMyAppVersion=... /DMyAppVersionNumeric=...
+#ifndef MyAppVersion
+  #define MyAppVersion "dev"
+#endif
+#ifndef MyAppVersionNumeric
+  #define MyAppVersionNumeric "0.0.0"
+#endif
 #define MyAppPublisher "FromTheRags"
 #define MyAppURL "https://github.com/FromTheRags/sons-droles"
 #define MyAppExeName "sons-droles.exe"
@@ -12,6 +18,8 @@
 AppId={{BFB1691F-B18B-4351-9E0A-A0FB91581901}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersionNumeric}
+VersionInfoProductTextVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
@@ -19,11 +27,15 @@ AppUpdatesURL={#MyAppURL}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 OutputDir=..\dist
-OutputBaseFilename=sons-droles-setup-v{#MyAppVersion}
+OutputBaseFilename=sons-droles-setup-{#MyAppVersion}
 SetupIconFile=..\assets\sons.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; No admin rights needed: installs for the current user by default
+; (%LOCALAPPDATA%\Programs), with an option to install for all users.
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog commandline
 
 [Languages]
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"
