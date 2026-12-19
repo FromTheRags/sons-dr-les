@@ -23,13 +23,22 @@ std::string get_asset_path(const char* name) {
         ""
     };
 
-    for (const char* prefix : prefixes) {
-        std::string cand = std::string(prefix) + name;
-        FILE* f = fopen(cand.c_str(), "rb");
-        if (f) {
-            fclose(f);
-            return cand;
+    // Search next to the executable first, then relative to the working
+    // directory, so the game works whatever folder it is launched from.
+    // SDL paths are UTF-8, and SDL_GetPathInfo handles non-ASCII folders
+    // (e.g. "sons drôles") on Windows, unlike fopen.
+    const char* base = SDL_GetBasePath();
+    std::string roots[2] = { base ? base : "", "" };
+
+    for (const std::string& root : roots) {
+        for (const char* prefix : prefixes) {
+            std::string cand = root + prefix + name;
+            SDL_PathInfo info;
+            if (SDL_GetPathInfo(cand.c_str(), &info) && info.type == SDL_PATHTYPE_FILE) {
+                return cand;
+            }
         }
+        if (root.empty()) break;
     }
 
     return std::string(name);

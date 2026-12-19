@@ -1,15 +1,8 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(sons-droles LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-# Architecture detection (x64 vs x86) for Windows prebuilt libraries
-if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(ARCH_DIR "x64")
-else()
-    set(ARCH_DIR "x86")
-endif()
 
 # Check bundled cmake/sdl3 vendor directories first on Windows
 set(SDL3_VENDOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake/sdl3")
@@ -115,6 +108,13 @@ target_link_libraries(sons-droles PRIVATE
     SDL3_ttf::SDL3_ttf
 )
 
+if(MSVC)
+    # Sources contain UTF-8 text ("Sons Drôles", "DÉFAITE !")
+    target_compile_options(sons-droles PRIVATE /utf-8)
+    # GUI app: no console window (SDL_main.h provides WinMain)
+    set_target_properties(sons-droles PROPERTIES WIN32_EXECUTABLE TRUE)
+endif()
+
 if(WIN32 AND MINGW)
     target_link_options(sons-droles PRIVATE -mwindows -static-libgcc -static-libstdc++)
     get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
@@ -145,23 +145,15 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
     )
 endif()
 
-# On Windows, copy runtime DLLs next to the executable
+# On Windows, copy the SDL3 / SDL3_ttf DLLs next to the executable, wherever
+# they were found (vendored cmake/sdl3, downloaded prebuilt, or MSYS2)
 if(WIN32)
-    if(EXISTS "${SDL3_VENDOR_DIR}/SDL3/lib/${ARCH_DIR}")
-        file(GLOB BUNDLED_DLLS CONFIGURE_DEPENDS
-            "${SDL3_VENDOR_DIR}/SDL3/lib/${ARCH_DIR}/*.dll"
-            "${SDL3_VENDOR_DIR}/SDL3_ttf/lib/${ARCH_DIR}/*.dll"
-        )
-        foreach(DLL_FILE ${BUNDLED_DLLS})
-            add_custom_command(
-                TARGET sons-droles POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${DLL_FILE}"
-                    "$<TARGET_FILE_DIR:sons-droles>/"
-                COMMENT "Copying runtime DLL ${DLL_FILE}"
-            )
-        endforeach()
-    endif()
+    add_custom_command(
+        TARGET sons-droles POST_BUILD
+        COMMAND "$<IF:$<BOOL:$<TARGET_RUNTIME_DLLS:sons-droles>>,${CMAKE_COMMAND};-E;copy_if_different;$<TARGET_RUNTIME_DLLS:sons-droles>;$<TARGET_FILE_DIR:sons-droles>,${CMAKE_COMMAND};-E;true>"
+        COMMAND_EXPAND_LISTS
+        COMMENT "Copying SDL3 runtime DLLs"
+    )
 endif()
 
 # Install rules

@@ -1,4 +1,4 @@
-; Inno Setup Script for Sons Drôles
+﻿; Inno Setup Script for Sons Drôles
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "Sons Drôles"

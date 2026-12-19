@@ -42,36 +42,49 @@ int get_current_level() { return g_current_level; }
 int get_replays_left() { return g_replays_left; }
 int get_attempts_left() { return g_attempts_left; }
 
-void load_progression() {
-    std::string path = assets::get_asset_path("data/log.data");
-    if (path.empty()) path = "data/log.data";
+// Progression lives in the per-user data folder (e.g. %APPDATA%\FromTheRags\sons-droles
+// or ~/.local/share/FromTheRags/sons-droles): the install folder may be read-only.
+static std::string progression_path() {
+    char* pref = SDL_GetPrefPath("FromTheRags", "sons-droles");
+    if (!pref) return "log.data";
+    std::string path = std::string(pref) + "log.data";
+    SDL_free(pref);
+    return path;
+}
 
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f) {
-        f = fopen("log.data", "rb");
-    }
-    if (f) {
-        int val = 0;
+void load_progression() {
+    const std::string candidates[] = {
+        progression_path(),
+        assets::get_asset_path("data/log.data"),  // older builds
+        "log.data"
+    };
+
+    for (const std::string& path : candidates) {
+        size_t size = 0;
+        char* data = (char*)SDL_LoadFile(path.c_str(), &size);
+        if (!data) continue;
+
+        const char* p = data;
         for (int i = 0; i < 4; ++i) {
-            if (fscanf(f, "%d", &val) == 1) {
-                g_level_cleared[i] = (val == 1);
-            }
+            int val = 0, consumed = 0;
+            if (sscanf(p, "%d%n", &val, &consumed) != 1) break;
+            g_level_cleared[i] = (val == 1);
+            p += consumed;
         }
-        fclose(f);
+        SDL_free(data);
+        return;
     }
 }
 
 void save_progression() {
-    std::string path = "data/log.data";
-    FILE* f = fopen(path.c_str(), "wb");
-    if (!f) {
-        f = fopen("log.data", "wb");
-    }
-    if (f) {
-        for (int i = 0; i < 4; ++i) {
-            fprintf(f, "%d\n", g_level_cleared[i] ? 1 : 0);
-        }
-        fclose(f);
+    char buf[16];
+    int len = snprintf(buf, sizeof(buf), "%d\n%d\n%d\n%d\n",
+                       g_level_cleared[0] ? 1 : 0, g_level_cleared[1] ? 1 : 0,
+                       g_level_cleared[2] ? 1 : 0, g_level_cleared[3] ? 1 : 0);
+    std::string path = progression_path();
+    if (!SDL_SaveFile(path.c_str(), buf, (size_t)len)) {
+        fprintf(stderr, "Avertissement : impossible d'enregistrer la progression (%s) : %s\n",
+                path.c_str(), SDL_GetError());
     }
 }
 
