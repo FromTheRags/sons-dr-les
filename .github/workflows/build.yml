@@ -54,17 +54,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup MSYS2 MinGW-w64
+      - name: Setup MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-sdl3
-            mingw-w64-x86_64-sdl3-ttf
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-sdl3-ttf
 
       - name: Configure CMake
         shell: msys2 {0}
@@ -81,7 +81,7 @@ jobs:
           cp build/sons-droles.exe dist/sons-droles-windows/
           cp -r assets dist/sons-droles-windows/
           cp LICENSE OFL.txt README.md dist/sons-droles-windows/
-          cmake -DEXECUTABLE="$PWD/build/sons-droles.exe" -DDESTINATION="$PWD/dist/sons-droles-windows" -DMINGW_BIN_DIR=/mingw64/bin -P cmake/CopyRuntimeDependencies.cmake
+          cmake -DEXECUTABLE="$PWD/build/sons-droles.exe" -DDESTINATION="$PWD/dist/sons-droles-windows" -DMINGW_BIN_DIR=/ucrt64/bin -P cmake/CopyRuntimeDependencies.cmake
           cd dist && cmake -E tar cf ../sons-droles-windows-x64.zip --format=zip sons-droles-windows
 
       - name: Build Inno Setup Installer
