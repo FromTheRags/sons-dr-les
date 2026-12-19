@@ -15,19 +15,50 @@
 
 namespace assets {
 
-// Folder containing the executable, with a trailing separator ("" if unknown).
-// ANSI on Windows, like the paths SDL 1.2 and SDL_ttf open.
-static std::string get_base_path() {
-    char buf[4096];
+// All paths are UTF-8, like SDL 1.2 (SDL_RWFromFile converts UTF-8 to UTF-16
+// on Windows). Our own file accesses go through open_file() for the same reason.
 #if defined(_WIN32)
-    DWORD n = GetModuleFileNameA(NULL, buf, (DWORD)sizeof(buf));
-    if (n == 0 || n >= sizeof(buf)) return "";
-    std::string path(buf, n);
+std::wstring to_utf16(const std::string& s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, NULL, 0);
+    if (n <= 0) return L"";
+    std::wstring w((size_t)n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, &w[0], n);
+    w.resize((size_t)n - 1);
+    return w;
+}
+
+std::string to_utf8(const wchar_t* w) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
+    if (n <= 0) return "";
+    std::string s((size_t)n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, &s[0], n, NULL, NULL);
+    s.resize((size_t)n - 1);
+    return s;
+}
+#endif
+
+FILE* open_file(const std::string& path, const char* mode) {
+#if defined(_WIN32)
+    return _wfopen(to_utf16(path).c_str(), to_utf16(mode).c_str());
+#else
+    return fopen(path.c_str(), mode);
+#endif
+}
+
+// Folder containing the executable, with a trailing separator ("" if unknown).
+static std::string get_base_path() {
+#if defined(_WIN32)
+    wchar_t wbuf[4096];
+    DWORD n = GetModuleFileNameW(NULL, wbuf, (DWORD)(sizeof(wbuf) / sizeof(wbuf[0])));
+    if (n == 0 || n >= sizeof(wbuf) / sizeof(wbuf[0])) return "";
+    std::string path = to_utf8(wbuf);
 #elif defined(__APPLE__)
+    char buf[4096];
     uint32_t size = sizeof(buf);
     if (_NSGetExecutablePath(buf, &size) != 0) return "";
     std::string path(buf);
 #else
+    char buf[4096];
     ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
     if (n <= 0) return "";
     std::string path(buf, (size_t)n);
@@ -62,7 +93,7 @@ std::string get_asset_path(const char* name) {
     for (const std::string& root : roots) {
         for (const char* prefix : prefixes) {
             std::string cand = root + prefix + name;
-            FILE* f = fopen(cand.c_str(), "rb");
+            FILE* f = open_file(cand, "rb");
             if (f) {
                 fclose(f);
                 return cand;

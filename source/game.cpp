@@ -28,13 +28,13 @@ namespace game {
 // Created if missing. Returns "" if no suitable folder exists.
 static std::string get_pref_dir() {
 #if defined(_WIN32)
-    const char* root = getenv("APPDATA");
+    const wchar_t* root = _wgetenv(L"APPDATA");
     if (!root || !root[0]) return "";
-    std::string dir = std::string(root) + "\\FromTheRags";
-    CreateDirectoryA(dir.c_str(), NULL);
-    dir += "\\sons-droles";
-    CreateDirectoryA(dir.c_str(), NULL);
-    return dir + "\\";
+    std::wstring dir = std::wstring(root) + L"\\FromTheRags";
+    CreateDirectoryW(dir.c_str(), NULL);
+    dir += L"\\sons-droles";
+    CreateDirectoryW(dir.c_str(), NULL);
+    return assets::to_utf8(dir.c_str()) + "\\";
 #else
     std::string dir;
     const char* xdg = getenv("XDG_DATA_HOME");
@@ -123,7 +123,7 @@ void load_progression() {
     };
 
     for (const std::string& path : candidates) {
-        FILE* f = fopen(path.c_str(), "r");
+        FILE* f = assets::open_file(path, "r");
         if (!f) continue;
         if (fscanf(f, " %d %d %d %d", &g_levels_cleared[0], &g_levels_cleared[1],
                    &g_levels_cleared[2], &g_levels_cleared[3]) != 4) {
@@ -136,7 +136,7 @@ void load_progression() {
 
 void save_progression() {
     std::string path = progression_path();
-    FILE* f = fopen(path.c_str(), "w");
+    FILE* f = assets::open_file(path, "w");
     if (!f) {
         fprintf(stderr, "Avertissement : impossible d'enregistrer la progression (%s)\n", path.c_str());
         return;
