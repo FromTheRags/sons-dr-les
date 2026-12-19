@@ -12,7 +12,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # tags, for the version number
 
       - name: Install SDL 1.2 & SDL_ttf dependencies
         run: |
@@ -35,7 +37,7 @@ jobs:
           cd dist && tar -czvf ../sons-droles-linux-x86_64.tar.gz sons-droles-linux
 
       - name: Upload Linux Build Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sons-droles-linux-x86_64
           path: sons-droles-linux-x86_64.tar.gz
@@ -45,19 +47,19 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # tags, for the version number
 
-      - name: Setup MSYS2 MinGW-w64
+      - name: Setup MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-SDL
-            mingw-w64-x86_64-SDL_ttf
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
 
       - name: Configure CMake
         shell: msys2 {0}
@@ -75,23 +77,24 @@ jobs:
           cp -r assets dist/sons-droles-windows/
           cp assets/*.bmp assets/*.ttf dist/sons-droles-windows/ || true
           cp LICENSE OFL.txt README.md dist/sons-droles-windows/ || true
-          cmake -DEXECUTABLE="$PWD/build/sons-droles.exe" -DDESTINATION="$PWD/dist/sons-droles-windows" -DMINGW_BIN_DIR=/mingw64/bin -P cmake/CopyRuntimeDependencies.cmake
+          cmake -DEXECUTABLE="$PWD/build/sons-droles.exe" -DDESTINATION="$PWD/dist/sons-droles-windows" -DMINGW_BIN_DIR=/ucrt64/bin -P cmake/CopyRuntimeDependencies.cmake
           cd dist && cmake -E tar cf ../sons-droles-windows-x64.zip --format=zip sons-droles-windows
 
       - name: Build Inno Setup Installer
         shell: pwsh
         run: |
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          & $iscc 'innosetup/sons_droles.iss'
+          $ver = Get-Content build/version.txt
+          & $iscc "/DMyAppVersion=$($ver[0])" "/DMyAppVersionNumeric=$($ver[1])" 'innosetup/sons_droles.iss'
 
       - name: Upload Windows Portable Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sons-droles-windows-x64
           path: sons-droles-windows-x64.zip
 
       - name: Upload Windows Installer Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sons-droles-installer
           path: dist/sons-droles-setup-*.exe
